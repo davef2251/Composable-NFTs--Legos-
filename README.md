@@ -1,2 +1,189 @@
-# Composable NFTs (Legos)
+# 🧩 Composable NFTs (Legos) 
 
+A Clarity smart contract that enables NFTs to be composed together like building blocks! Create nested NFT structures where tokens can contain other tokens, unlocking creative possibilities for digital assets.
+
+## 🌟 Features
+
+- **🎨 Mint Custom NFTs**: Create unique tokens with metadata
+- **🔗 Compose NFTs**: Attach child NFTs to parent NFTs
+- **🔓 Decompose NFTs**: Detach child NFTs from parent NFTs  
+- **🏗️ Nested Structures**: Build complex hierarchical NFT compositions
+- **🔒 Smart Locking**: Child NFTs are automatically locked when composed
+- **📊 Composition Analytics**: Track depth and total components
+- **🛡️ Owner Protection**: Only NFT owners can perform operations
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- [Clarinet](https://github.com/hirosystems/clarinet) installed
+- Basic understanding of Clarity smart contracts
+
+### Installation
+
+1. Clone this repository
+2. Navigate to the project directory
+3. Run `clarinet check` to verify contract syntax
+
+## 📖 Usage Guide
+
+### Basic Operations
+
+#### 🎯 Mint an NFT
+```clarity
+(contract-call? .composable-nfts mint 
+  'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM 
+  "My NFT" 
+  "A custom composable NFT" 
+  "https://example.com/image.png")
+```
+
+#### 🔄 Transfer an NFT
+```clarity
+(contract-call? .composable-nfts transfer 
+  u1 
+  tx-sender 
+  'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+
+#### 🔥 Burn an NFT
+```clarity
+(contract-call? .composable-nfts burn u1)
+```
+
+### Composition Operations
+
+#### 🧩 Compose NFTs (Attach Child to Parent)
+```clarity
+(contract-call? .composable-nfts compose u1 u2)
+```
+This attaches NFT #2 as a child of NFT #1. The child NFT becomes locked and cannot be transferred independently.
+
+#### 🔓 Decompose NFTs (Detach Specific Child)
+```clarity
+(contract-call? .composable-nfts decompose u1 u2)
+```
+This detaches NFT #2 from its parent NFT #1. The child NFT becomes unlocked and can be transferred again.
+
+#### 🔓 Decompose All Children
+```clarity
+(contract-call? .composable-nfts decompose-all u1)
+```
+This detaches all children from NFT #1 in a single operation.
+
+### Query Functions
+
+#### 🔍 Get NFT Metadata
+```clarity
+(contract-call? .composable-nfts get-token-metadata u1)
+```
+
+#### 👥 Get NFT Children
+```clarity
+(contract-call? .composable-nfts get-token-children u1)
+```
+
+#### 👤 Get NFT Parent
+```clarity
+(contract-call? .composable-nfts get-token-parent u1)
+```
+
+#### 🏗️ Check Composition Status
+```clarity
+(contract-call? .composable-nfts is-token-composed u1)
+```
+
+#### 🔒 Check Lock Status
+```clarity
+(contract-call? .composable-nfts is-token-locked u1)
+```
+
+#### 📏 Get Composition Depth
+```clarity
+(contract-call? .composable-nfts get-composition-depth u1)
+```
+
+#### 🧮 Get Total Components
+```clarity
+(contract-call? .composable-nfts get-total-components u1)
+```
+
+## 🏗️ Architecture
+
+### Core Components
+
+- **📦 NFT Storage**: Standard NFT implementation with metadata
+- **🌳 Composition Maps**: Track parent-child relationships
+- **🔐 Locking System**: Prevent unauthorized transfers of composed NFTs
+- **📊 Analytics**: Calculate composition depth and component counts
+
+### Key Data Structures
+
+- `token-metadata`: Stores NFT name, description, image, and creator
+- `token-composition`: Tracks parent, children, and composition status
+- `parent-child-relation`: Maps parent-child relationships
+- `token-locks`: Tracks which tokens are locked due to composition
+
+## 🔧 Development
+
+### Testing
+
+Run the test suite:
+```bash
+clarinet test
+```
+
+### Deployment
+
+Deploy to testnet:
+```bash
+clarinet deploy --testnet
+```
+
+## 📋 Use Cases
+
+- **🎮 Gaming**: Create upgradeable weapons with component parts
+- **🎨 Digital Art**: Build layered artworks with composable elements  
+- **🏆 Collectibles**: Create trading cards with attachable accessories
+- **🏠 Virtual Worlds**: Build structures with modular components
+- **📚 Educational**: Demonstrate nested data structures
+
+## ⚠️ Important Notes
+
+- Child NFTs are automatically locked when composed and cannot be transferred
+- Only NFT owners can perform composition operations
+- Maximum of 50 children per parent NFT
+- Burned NFTs cannot have composed children
+- Composition creates gas costs that scale with complexity
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests for new functionality
+5. Submit a pull request
+
+## 📄 License
+
+This project is open source and available under the [MIT License](LICENSE).
+
+## 🌟 Examples
+
+### Simple Composition
+```
+Parent NFT (ID: 1)
+└── Child NFT (ID: 2)
+```
+
+### Complex Nested Structure
+```
+Root NFT (ID: 1)
+├── Component A (ID: 2)
+│   ├── Sub-component A1 (ID: 3)
+│   └── Sub-component A2 (ID: 4)
+└── Component B (ID: 5)
+    └── Sub-component B1 (ID: 6)
+```
+
+Build amazing composable NFT experiences! 🚀✨
