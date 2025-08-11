@@ -11,6 +11,7 @@ A Clarity smart contract that enables NFTs to be composed together like building
 - **🔒 Smart Locking**: Child NFTs are automatically locked when composed
 - **📊 Composition Analytics**: Track depth and total components
 - **🛡️ Owner Protection**: Only NFT owners can perform operations
+- **🔑 Permission Delegation**: Grant composition rights to other users without transferring ownership
 
 ## 🚀 Getting Started
 
@@ -71,6 +72,30 @@ This detaches NFT #2 from its parent NFT #1. The child NFT becomes unlocked and 
 ```
 This detaches all children from NFT #1 in a single operation.
 
+### Permission Delegation
+
+#### 🔑 Grant Token-Specific Permission
+```clarity
+(contract-call? .composable-nfts approve-token-operator u1 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+Allows the specified principal to compose/decompose NFT #1.
+
+#### 🌐 Grant Global Permission
+```clarity
+(contract-call? .composable-nfts approve-global-operator 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+Allows the specified principal to compose/decompose all NFTs you own.
+
+#### ❌ Revoke Token Permission
+```clarity
+(contract-call? .composable-nfts revoke-token-operator u1 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+
+#### ❌ Revoke Global Permission
+```clarity
+(contract-call? .composable-nfts revoke-global-operator 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+
 ### Query Functions
 
 #### 🔍 Get NFT Metadata
@@ -108,6 +133,21 @@ This detaches all children from NFT #1 in a single operation.
 (contract-call? .composable-nfts get-total-components u1)
 ```
 
+#### 🔍 Check Permission Status
+```clarity
+(contract-call? .composable-nfts is-approved-operator u1 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+
+#### 🔍 Check Token-Specific Permission
+```clarity
+(contract-call? .composable-nfts is-approved-token-operator u1 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+
+#### 🔍 Check Global Permission
+```clarity
+(contract-call? .composable-nfts is-approved-global-operator tx-sender 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+
 ## 🏗️ Architecture
 
 ### Core Components
@@ -116,6 +156,7 @@ This detaches all children from NFT #1 in a single operation.
 - **🌳 Composition Maps**: Track parent-child relationships
 - **🔐 Locking System**: Prevent unauthorized transfers of composed NFTs
 - **📊 Analytics**: Calculate composition depth and component counts
+- **🔑 Permission System**: Delegate composition rights without ownership transfer
 
 ### Key Data Structures
 
@@ -123,6 +164,8 @@ This detaches all children from NFT #1 in a single operation.
 - `token-composition`: Tracks parent, children, and composition status
 - `parent-child-relation`: Maps parent-child relationships
 - `token-locks`: Tracks which tokens are locked due to composition
+- `token-operators`: Maps token-specific composition permissions
+- `global-operators`: Maps global composition permissions for all user's NFTs
 
 ## 🔧 Development
 
@@ -147,6 +190,8 @@ clarinet deploy --testnet
 - **🏆 Collectibles**: Create trading cards with attachable accessories
 - **🏠 Virtual Worlds**: Build structures with modular components
 - **📚 Educational**: Demonstrate nested data structures
+- **🤝 Collaborative Creation**: Multiple artists working on shared compositions
+- **🤖 Automated Systems**: Bots managing compositions for games or platforms
 
 ## ⚠️ Important Notes
 

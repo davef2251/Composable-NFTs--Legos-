@@ -33,6 +33,16 @@
   bool
 )
 
+(define-map token-operators
+  { token-id: uint, operator: principal }
+  bool
+)
+
+(define-map global-operators
+  { owner: principal, operator: principal }
+  bool
+)
+
 (define-constant err-owner-only (err u100))
 (define-constant err-not-token-owner (err u101))
 (define-constant err-token-not-found (err u102))
@@ -43,6 +53,7 @@
 (define-constant err-max-children-reached (err u107))
 (define-constant err-invalid-parent (err u108))
 (define-constant err-child-not-found (err u109))
+(define-constant err-not-authorized (err u110))
 
 (define-read-only (get-last-token-id)
   (ok (var-get last-token-id))
@@ -90,6 +101,19 @@
 
 (define-private (is-token-owner (token-id uint) (user principal))
   (is-eq (some user) (nft-get-owner? composable-nft token-id))
+)
+
+(define-private (is-authorized-operator (token-id uint) (operator principal))
+  (let 
+    (
+      (owner (unwrap! (nft-get-owner? composable-nft token-id) false))
+    )
+    (or 
+      (is-eq operator owner)
+      (default-to false (map-get? token-operators { token-id: token-id, operator: operator }))
+      (default-to false (map-get? global-operators { owner: owner, operator: operator }))
+    )
+  )
 )
 
 (define-private (lock-token (token-id uint))
@@ -167,8 +191,8 @@
       (parent-children (get children parent-composition))
       (child-parent (get parent child-composition))
     )
-    (asserts! (is-token-owner parent-id tx-sender) err-not-token-owner)
-    (asserts! (is-token-owner child-id tx-sender) err-not-token-owner)
+    (asserts! (is-authorized-operator parent-id tx-sender) err-not-authorized)
+    (asserts! (is-authorized-operator child-id tx-sender) err-not-authorized)
     (asserts! (not (is-eq parent-id child-id)) err-cannot-self-compose)
     (asserts! (is-none child-parent) err-already-composed)
     (asserts! (< (len parent-children) u50) err-max-children-reached)
@@ -201,7 +225,7 @@
       (child-parent (get parent child-composition))
       (updated-children (remove-child-from-list child-id parent-children))
     )
-    (asserts! (is-token-owner parent-id tx-sender) err-not-token-owner)
+    (asserts! (is-authorized-operator parent-id tx-sender) err-not-authorized)
     (asserts! (is-some child-parent) err-not-composed)
     (asserts! (is-eq (some parent-id) child-parent) err-invalid-parent)
     (asserts! (default-to false (map-get? parent-child-relation { parent: parent-id, child: child-id })) err-child-not-found)
@@ -230,7 +254,7 @@
       (parent-composition (unwrap! (map-get? token-composition parent-id) err-token-not-found))
       (parent-children (get children parent-composition))
     )
-    (asserts! (is-token-owner parent-id tx-sender) err-not-token-owner)
+    (asserts! (is-authorized-operator parent-id tx-sender) err-not-authorized)
     (asserts! (get is-composed parent-composition) err-not-composed)
     
     (map-set token-composition parent-id {
@@ -283,4 +307,46 @@
       is-locked: (default-to false (map-get? token-locks token-id))
     })
   )
+)
+
+(define-public (approve-token-operator (token-id uint) (operator principal))
+  (begin
+    (asserts! (is-token-owner token-id tx-sender) err-not-token-owner)
+    (map-set token-operators { token-id: token-id, operator: operator } true)
+    (ok true)
+  )
+)
+
+(define-public (revoke-token-operator (token-id uint) (operator principal))
+  (begin
+    (asserts! (is-token-owner token-id tx-sender) err-not-token-owner)
+    (map-delete token-operators { token-id: token-id, operator: operator })
+    (ok true)
+  )
+)
+
+(define-public (approve-global-operator (operator principal))
+  (begin
+    (map-set global-operators { owner: tx-sender, operator: operator } true)
+    (ok true)
+  )
+)
+
+(define-public (revoke-global-operator (operator principal))
+  (begin
+    (map-delete global-operators { owner: tx-sender, operator: operator })
+    (ok true)
+  )
+)
+
+(define-read-only (is-approved-operator (token-id uint) (operator principal))
+  (ok (is-authorized-operator token-id operator))
+)
+
+(define-read-only (is-approved-token-operator (token-id uint) (operator principal))
+  (ok (default-to false (map-get? token-operators { token-id: token-id, operator: operator })))
+)
+
+(define-read-only (is-approved-global-operator (owner principal) (operator principal))
+  (ok (default-to false (map-get? global-operators { owner: owner, operator: operator })))
 )
