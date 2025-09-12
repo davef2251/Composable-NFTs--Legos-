@@ -12,6 +12,7 @@ A Clarity smart contract that enables NFTs to be composed together like building
 - **📊 Composition Analytics**: Track depth and total components
 - **🛡️ Owner Protection**: Only NFT owners can perform operations
 - **🔑 Permission Delegation**: Grant composition rights to other users without transferring ownership
+- **⚡ Batch Operations**: Execute multiple operations in single transactions for maximum efficiency
 
 ## 🚀 Getting Started
 
@@ -96,6 +97,61 @@ Allows the specified principal to compose/decompose all NFTs you own.
 (contract-call? .composable-nfts revoke-global-operator 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
 ```
 
+### Batch Operations
+
+#### ⚡ Batch Mint Multiple NFTs
+```clarity
+(contract-call? .composable-nfts batch-mint 
+  (list 
+    { recipient: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM, name: "NFT 1", description: "First NFT", image: "image1.png" }
+    { recipient: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM, name: "NFT 2", description: "Second NFT", image: "image2.png" }
+  ))
+```
+Mints multiple NFTs in a single transaction, returning list of token IDs.
+
+#### ⚡ Batch Compose Multiple Pairs
+```clarity
+(contract-call? .composable-nfts batch-compose 
+  (list 
+    { parent-id: u1, child-id: u2 }
+    { parent-id: u1, child-id: u3 }
+    { parent-id: u4, child-id: u5 }
+  ))
+```
+Composes multiple parent-child relationships in one transaction.
+
+#### ⚡ Batch Decompose Multiple Pairs
+```clarity
+(contract-call? .composable-nfts batch-decompose 
+  (list 
+    { parent-id: u1, child-id: u2 }
+    { parent-id: u1, child-id: u3 }
+  ))
+```
+
+#### ⚡ Batch Transfer Multiple NFTs
+```clarity
+(contract-call? .composable-nfts batch-transfer 
+  (list 
+    { token-id: u1, sender: tx-sender, recipient: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM }
+    { token-id: u2, sender: tx-sender, recipient: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM }
+  ))
+```
+
+#### ⚡ Batch Burn Multiple NFTs
+```clarity
+(contract-call? .composable-nfts batch-burn (list u1 u2 u3))
+```
+
+#### ⚡ Batch Permission Management
+```clarity
+(contract-call? .composable-nfts batch-approve-operators 
+  (list 
+    { token-id: u1, operator: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM }
+    { token-id: u2, operator: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM }
+  ))
+```
+
 ### Query Functions
 
 #### 🔍 Get NFT Metadata
@@ -148,6 +204,21 @@ Allows the specified principal to compose/decompose all NFTs you own.
 (contract-call? .composable-nfts is-approved-global-operator tx-sender 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
 ```
 
+#### ⚡ Batch Query Metadata
+```clarity
+(contract-call? .composable-nfts batch-get-metadata (list u1 u2 u3))
+```
+
+#### ⚡ Batch Query Composition
+```clarity
+(contract-call? .composable-nfts batch-get-composition (list u1 u2 u3))
+```
+
+#### ⚡ Batch Query Status
+```clarity
+(contract-call? .composable-nfts batch-get-status (list u1 u2 u3))
+```
+
 ## 🏗️ Architecture
 
 ### Core Components
@@ -157,6 +228,7 @@ Allows the specified principal to compose/decompose all NFTs you own.
 - **🔐 Locking System**: Prevent unauthorized transfers of composed NFTs
 - **📊 Analytics**: Calculate composition depth and component counts
 - **🔑 Permission System**: Delegate composition rights without ownership transfer
+- **⚡ Batch Processing**: Execute multiple operations efficiently in single transactions
 
 ### Key Data Structures
 
@@ -192,6 +264,8 @@ clarinet deploy --testnet
 - **📚 Educational**: Demonstrate nested data structures
 - **🤝 Collaborative Creation**: Multiple artists working on shared compositions
 - **🤖 Automated Systems**: Bots managing compositions for games or platforms
+- **🏭 Mass Production**: Games creating thousands of NFTs efficiently
+- **📈 Marketplace Operations**: Bulk trading and portfolio management
 
 ## ⚠️ Important Notes
 
@@ -200,6 +274,8 @@ clarinet deploy --testnet
 - Maximum of 50 children per parent NFT
 - Burned NFTs cannot have composed children
 - Composition creates gas costs that scale with complexity
+- Batch operations limited to 20 items per transaction for gas efficiency
+- Batch operations fail atomically - if one item fails, entire batch reverts
 
 ## 🤝 Contributing
 

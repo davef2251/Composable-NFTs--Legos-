@@ -54,6 +54,8 @@
 (define-constant err-invalid-parent (err u108))
 (define-constant err-child-not-found (err u109))
 (define-constant err-not-authorized (err u110))
+(define-constant err-batch-limit-exceeded (err u111))
+(define-constant err-batch-data-mismatch (err u112))
 
 (define-read-only (get-last-token-id)
   (ok (var-get last-token-id))
@@ -349,4 +351,142 @@
 
 (define-read-only (is-approved-global-operator (owner principal) (operator principal))
   (ok (default-to false (map-get? global-operators { owner: owner, operator: operator })))
+)
+
+(define-constant max-batch-size u20)
+
+(define-private (batch-mint-helper (mint-data { recipient: principal, name: (string-ascii 64), description: (string-ascii 256), image: (string-ascii 256) }) (acc (response (list 20 uint) uint)))
+  (match acc
+    success-list (match (mint (get recipient mint-data) (get name mint-data) (get description mint-data) (get image mint-data))
+                   token-id (ok (unwrap-panic (as-max-len? (append success-list token-id) u20)))
+                   error-val (err error-val))
+    error-val (err error-val)
+  )
+)
+
+(define-public (batch-mint (mint-requests (list 20 { recipient: principal, name: (string-ascii 64), description: (string-ascii 256), image: (string-ascii 256) })))
+  (begin
+    (asserts! (<= (len mint-requests) max-batch-size) err-batch-limit-exceeded)
+    (fold batch-mint-helper mint-requests (ok (list)))
+  )
+)
+
+(define-private (batch-compose-helper (compose-data { parent-id: uint, child-id: uint }) (acc (response uint uint)))
+  (match acc
+    success-count (match (compose (get parent-id compose-data) (get child-id compose-data))
+                    success (ok (+ success-count u1))
+                    error-val (err error-val))
+    error-val (err error-val)
+  )
+)
+
+(define-public (batch-compose (compose-requests (list 20 { parent-id: uint, child-id: uint })))
+  (begin
+    (asserts! (<= (len compose-requests) max-batch-size) err-batch-limit-exceeded)
+    (fold batch-compose-helper compose-requests (ok u0))
+  )
+)
+
+(define-private (batch-decompose-helper (decompose-data { parent-id: uint, child-id: uint }) (acc (response uint uint)))
+  (match acc
+    success-count (match (decompose (get parent-id decompose-data) (get child-id decompose-data))
+                    success (ok (+ success-count u1))
+                    error-val (err error-val))
+    error-val (err error-val)
+  )
+)
+
+(define-public (batch-decompose (decompose-requests (list 20 { parent-id: uint, child-id: uint })))
+  (begin
+    (asserts! (<= (len decompose-requests) max-batch-size) err-batch-limit-exceeded)
+    (fold batch-decompose-helper decompose-requests (ok u0))
+  )
+)
+
+(define-private (batch-approve-helper (approve-data { token-id: uint, operator: principal }) (acc (response uint uint)))
+  (match acc
+    success-count (match (approve-token-operator (get token-id approve-data) (get operator approve-data))
+                    success (ok (+ success-count u1))
+                    error-val (err error-val))
+    error-val (err error-val)
+  )
+)
+
+(define-public (batch-approve-operators (approve-requests (list 20 { token-id: uint, operator: principal })))
+  (begin
+    (asserts! (<= (len approve-requests) max-batch-size) err-batch-limit-exceeded)
+    (fold batch-approve-helper approve-requests (ok u0))
+  )
+)
+
+(define-private (batch-revoke-helper (revoke-data { token-id: uint, operator: principal }) (acc (response uint uint)))
+  (match acc
+    success-count (match (revoke-token-operator (get token-id revoke-data) (get operator revoke-data))
+                    success (ok (+ success-count u1))
+                    error-val (err error-val))
+    error-val (err error-val)
+  )
+)
+
+(define-public (batch-revoke-operators (revoke-requests (list 20 { token-id: uint, operator: principal })))
+  (begin
+    (asserts! (<= (len revoke-requests) max-batch-size) err-batch-limit-exceeded)
+    (fold batch-revoke-helper revoke-requests (ok u0))
+  )
+)
+
+(define-private (batch-burn-helper (token-id uint) (acc (response uint uint)))
+  (match acc
+    success-count (match (burn token-id)
+                    success (ok (+ success-count u1))
+                    error-val (err error-val))
+    error-val (err error-val)
+  )
+)
+
+(define-public (batch-burn (token-ids (list 20 uint)))
+  (begin
+    (asserts! (<= (len token-ids) max-batch-size) err-batch-limit-exceeded)
+    (fold batch-burn-helper token-ids (ok u0))
+  )
+)
+
+(define-private (batch-transfer-helper (transfer-data { token-id: uint, sender: principal, recipient: principal }) (acc (response uint uint)))
+  (match acc
+    success-count (match (transfer (get token-id transfer-data) (get sender transfer-data) (get recipient transfer-data))
+                    success (ok (+ success-count u1))
+                    error-val (err error-val))
+    error-val (err error-val)
+  )
+)
+
+(define-public (batch-transfer (transfer-requests (list 20 { token-id: uint, sender: principal, recipient: principal })))
+  (begin
+    (asserts! (<= (len transfer-requests) max-batch-size) err-batch-limit-exceeded)
+    (fold batch-transfer-helper transfer-requests (ok u0))
+  )
+)
+
+(define-private (batch-metadata-helper (token-id uint) (acc (list 20 (optional { name: (string-ascii 64), description: (string-ascii 256), image: (string-ascii 256), creator: principal }))))
+  (unwrap-panic (as-max-len? (append acc (map-get? token-metadata token-id)) u20))
+)
+
+(define-read-only (batch-get-metadata (token-ids (list 20 uint)))
+  (ok (fold batch-metadata-helper token-ids (list)))
+)
+
+(define-private (batch-composition-helper (token-id uint) (acc (list 20 (optional { parent: (optional uint), children: (list 50 uint), is-composed: bool }))))
+  (unwrap-panic (as-max-len? (append acc (map-get? token-composition token-id)) u20))
+)
+
+(define-read-only (batch-get-composition (token-ids (list 20 uint)))
+  (ok (fold batch-composition-helper token-ids (list)))
+)
+
+(define-private (batch-status-helper (token-id uint) (acc (list 20 (response { parent: (optional uint), children-count: uint, is-composed: bool, is-locked: bool } uint))))
+  (unwrap-panic (as-max-len? (append acc (get-composition-status token-id)) u20))
+)
+
+(define-read-only (batch-get-status (token-ids (list 20 uint)))
+  (ok (fold batch-status-helper token-ids (list)))
 )
