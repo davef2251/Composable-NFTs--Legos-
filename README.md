@@ -13,6 +13,7 @@ A Clarity smart contract that enables NFTs to be composed together like building
 - **🛡️ Owner Protection**: Only NFT owners can perform operations
 - **🔑 Permission Delegation**: Grant composition rights to other users without transferring ownership
 - **⚡ Batch Operations**: Execute multiple operations in single transactions for maximum efficiency
+- **💎 Royalty System**: Perpetual creator earnings with comprehensive revenue analytics
 
 ## 🚀 Getting Started
 
@@ -152,6 +153,43 @@ Composes multiple parent-child relationships in one transaction.
   ))
 ```
 
+### Royalty Management
+
+#### 💎 Set NFT Royalty
+```clarity
+(contract-call? .composable-nfts set-token-royalty u1 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM u500)
+```
+Sets royalty for NFT #1 at 5% (500 basis points, max 10%).
+
+#### 💎 Update Royalty Recipient
+```clarity
+(contract-call? .composable-nfts update-royalty-recipient u1 'ST2PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+
+#### 💎 Update Royalty Percentage
+```clarity
+(contract-call? .composable-nfts update-royalty-percentage u1 u750)
+```
+
+#### 💰 Transfer with Royalty Payment
+```clarity
+(contract-call? .composable-nfts transfer-with-royalty 
+  u1 
+  tx-sender 
+  'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM 
+  u1000000)
+```
+Transfers NFT #1 for 1 STX, automatically calculates and distributes royalties.
+
+#### 💎 Batch Set Royalties
+```clarity
+(contract-call? .composable-nfts batch-set-royalties 
+  (list 
+    { token-id: u1, recipient: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM, percentage: u500 }
+    { token-id: u2, recipient: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM, percentage: u500 }
+  ))
+```
+
 ### Query Functions
 
 #### 🔍 Get NFT Metadata
@@ -219,6 +257,44 @@ Composes multiple parent-child relationships in one transaction.
 (contract-call? .composable-nfts batch-get-status (list u1 u2 u3))
 ```
 
+#### 💎 Get Royalty Info
+```clarity
+(contract-call? .composable-nfts get-token-royalty-info u1)
+```
+
+#### 💰 Calculate Royalty
+```clarity
+(contract-call? .composable-nfts calculate-royalty u1 u1000000)
+```
+Returns royalty amount for given price.
+
+#### 📊 Get Creator Earnings
+```clarity
+(contract-call? .composable-nfts get-creator-earnings 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
+```
+
+#### 📈 Get Sale History
+```clarity
+(contract-call? .composable-nfts get-token-sale-history u1)
+```
+
+#### 📊 Get Sale Statistics
+```clarity
+(contract-call? .composable-nfts get-token-sale-stats u1)
+```
+Returns last price, total sales, volume, and average price.
+
+#### 💎 Batch Get Earnings
+```clarity
+(contract-call? .composable-nfts batch-get-earnings 
+  (list 'ST1... 'ST2... 'ST3...))
+```
+
+#### 📊 Batch Get Sale Stats
+```clarity
+(contract-call? .composable-nfts batch-get-sale-stats (list u1 u2 u3))
+```
+
 ## 🏗️ Architecture
 
 ### Core Components
@@ -229,6 +305,7 @@ Composes multiple parent-child relationships in one transaction.
 - **📊 Analytics**: Calculate composition depth and component counts
 - **🔑 Permission System**: Delegate composition rights without ownership transfer
 - **⚡ Batch Processing**: Execute multiple operations efficiently in single transactions
+- **💎 Royalty Engine**: Automated royalty distribution with revenue tracking
 
 ### Key Data Structures
 
@@ -238,6 +315,9 @@ Composes multiple parent-child relationships in one transaction.
 - `token-locks`: Tracks which tokens are locked due to composition
 - `token-operators`: Maps token-specific composition permissions
 - `global-operators`: Maps global composition permissions for all user's NFTs
+- `token-royalties`: Stores royalty recipients and percentages per NFT
+- `royalty-earnings`: Tracks cumulative earnings for each creator
+- `token-sale-history`: Records price, volume, and transaction data
 
 ## 🔧 Development
 
@@ -266,6 +346,8 @@ clarinet deploy --testnet
 - **🤖 Automated Systems**: Bots managing compositions for games or platforms
 - **🏭 Mass Production**: Games creating thousands of NFTs efficiently
 - **📈 Marketplace Operations**: Bulk trading and portfolio management
+- **🎨 Professional Art Sales**: Artists earning perpetual royalties from resales
+- **💼 Commercial Licensing**: Revenue sharing for business partnerships
 
 ## ⚠️ Important Notes
 
@@ -276,6 +358,9 @@ clarinet deploy --testnet
 - Composition creates gas costs that scale with complexity
 - Batch operations limited to 20 items per transaction for gas efficiency
 - Batch operations fail atomically - if one item fails, entire batch reverts
+- Royalty percentage capped at 10% (1000 basis points) to prevent abuse
+- Royalties calculated in basis points (100 = 1%, 1000 = 10%)
+- Sale history tracked automatically with transfer-with-royalty function
 
 ## 🤝 Contributing
 

@@ -43,6 +43,28 @@
   bool
 )
 
+(define-map token-royalties
+  uint
+  {
+    recipient: principal,
+    percentage: uint
+  }
+)
+
+(define-map royalty-earnings
+  principal
+  uint
+)
+
+(define-map token-sale-history
+  uint
+  {
+    last-price: uint,
+    total-sales: uint,
+    total-volume: uint
+  }
+)
+
 (define-constant err-owner-only (err u100))
 (define-constant err-not-token-owner (err u101))
 (define-constant err-token-not-found (err u102))
@@ -56,6 +78,9 @@
 (define-constant err-not-authorized (err u110))
 (define-constant err-batch-limit-exceeded (err u111))
 (define-constant err-batch-data-mismatch (err u112))
+(define-constant err-invalid-royalty (err u113))
+(define-constant err-insufficient-payment (err u114))
+(define-constant err-royalty-transfer-failed (err u115))
 
 (define-read-only (get-last-token-id)
   (ok (var-get last-token-id))
@@ -489,4 +514,179 @@
 
 (define-read-only (batch-get-status (token-ids (list 20 uint)))
   (ok (fold batch-status-helper token-ids (list)))
+)
+
+(define-constant max-royalty-percentage u1000)
+(define-constant royalty-basis-points u10000)
+
+(define-public (set-token-royalty (token-id uint) (recipient principal) (percentage uint))
+  (begin
+    (asserts! (is-token-owner token-id tx-sender) err-not-token-owner)
+    (asserts! (<= percentage max-royalty-percentage) err-invalid-royalty)
+    (map-set token-royalties token-id { recipient: recipient, percentage: percentage })
+    (ok true)
+  )
+)
+
+(define-public (update-royalty-recipient (token-id uint) (new-recipient principal))
+  (let 
+    (
+      (royalty-info (unwrap! (map-get? token-royalties token-id) err-token-not-found))
+    )
+    (asserts! (is-token-owner token-id tx-sender) err-not-token-owner)
+    (map-set token-royalties token-id { 
+      recipient: new-recipient, 
+      percentage: (get percentage royalty-info) 
+    })
+    (ok true)
+  )
+)
+
+(define-public (update-royalty-percentage (token-id uint) (new-percentage uint))
+  (let 
+    (
+      (royalty-info (unwrap! (map-get? token-royalties token-id) err-token-not-found))
+    )
+    (asserts! (is-token-owner token-id tx-sender) err-not-token-owner)
+    (asserts! (<= new-percentage max-royalty-percentage) err-invalid-royalty)
+    (map-set token-royalties token-id { 
+      recipient: (get recipient royalty-info), 
+      percentage: new-percentage 
+    })
+    (ok true)
+  )
+)
+
+(define-private (calculate-royalty-amount (price uint) (percentage uint))
+  (/ (* price percentage) royalty-basis-points)
+)
+
+(define-public (transfer-with-royalty (token-id uint) (sender principal) (recipient principal) (price uint))
+  (let 
+    (
+      (royalty-info (map-get? token-royalties token-id))
+      (sale-history (default-to { last-price: u0, total-sales: u0, total-volume: u0 } 
+                                 (map-get? token-sale-history token-id)))
+    )
+    (asserts! (is-token-owner token-id sender) err-not-token-owner)
+    (asserts! (not (default-to false (map-get? token-locks token-id))) err-token-locked)
+    
+    (match royalty-info
+      royalty-data 
+        (let 
+          (
+            (royalty-amount (calculate-royalty-amount price (get percentage royalty-data)))
+            (seller-amount (- price royalty-amount))
+          )
+          (asserts! (>= price royalty-amount) err-insufficient-payment)
+          (if (> royalty-amount u0)
+            (begin
+              (try! (stx-transfer? royalty-amount tx-sender (get recipient royalty-data)))
+              (map-set royalty-earnings 
+                       (get recipient royalty-data) 
+                       (+ (default-to u0 (map-get? royalty-earnings (get recipient royalty-data))) 
+                          royalty-amount))
+            )
+            true
+          )
+          (if (> seller-amount u0)
+            (try! (stx-transfer? seller-amount tx-sender sender))
+            true
+          )
+          (try! (nft-transfer? composable-nft token-id sender recipient))
+          (map-set token-sale-history token-id {
+            last-price: price,
+            total-sales: (+ (get total-sales sale-history) u1),
+            total-volume: (+ (get total-volume sale-history) price)
+          })
+          (ok true)
+        )
+      (begin
+        (if (> price u0)
+          (try! (stx-transfer? price tx-sender sender))
+          true
+        )
+        (try! (nft-transfer? composable-nft token-id sender recipient))
+        (map-set token-sale-history token-id {
+          last-price: price,
+          total-sales: (+ (get total-sales sale-history) u1),
+          total-volume: (+ (get total-volume sale-history) price)
+        })
+        (ok true)
+      )
+    )
+  )
+)
+
+(define-read-only (get-token-royalty-info (token-id uint))
+  (ok (map-get? token-royalties token-id))
+)
+
+(define-read-only (calculate-royalty (token-id uint) (price uint))
+  (match (map-get? token-royalties token-id)
+    royalty-info (ok (calculate-royalty-amount price (get percentage royalty-info)))
+    (ok u0)
+  )
+)
+
+(define-read-only (get-creator-earnings (creator principal))
+  (ok (default-to u0 (map-get? royalty-earnings creator)))
+)
+
+(define-read-only (get-token-sale-history (token-id uint))
+  (ok (map-get? token-sale-history token-id))
+)
+
+(define-read-only (get-token-sale-stats (token-id uint))
+  (let 
+    (
+      (history (default-to { last-price: u0, total-sales: u0, total-volume: u0 } 
+                           (map-get? token-sale-history token-id)))
+    )
+    (ok {
+      last-price: (get last-price history),
+      total-sales: (get total-sales history),
+      total-volume: (get total-volume history),
+      average-price: (if (> (get total-sales history) u0)
+                       (/ (get total-volume history) (get total-sales history))
+                       u0)
+    })
+  )
+)
+
+(define-private (batch-royalty-helper (royalty-data { token-id: uint, recipient: principal, percentage: uint }) (acc (response uint uint)))
+  (match acc
+    success-count (match (set-token-royalty (get token-id royalty-data) (get recipient royalty-data) (get percentage royalty-data))
+                    success (ok (+ success-count u1))
+                    error-val (err error-val))
+    error-val (err error-val)
+  )
+)
+
+(define-public (batch-set-royalties (royalty-requests (list 20 { token-id: uint, recipient: principal, percentage: uint })))
+  (begin
+    (asserts! (<= (len royalty-requests) max-batch-size) err-batch-limit-exceeded)
+    (fold batch-royalty-helper royalty-requests (ok u0))
+  )
+)
+
+(define-private (batch-earnings-helper (creator principal) (acc (list 20 { creator: principal, earnings: uint })))
+  (unwrap-panic (as-max-len? 
+    (append acc { 
+      creator: creator, 
+      earnings: (default-to u0 (map-get? royalty-earnings creator)) 
+    }) 
+    u20))
+)
+
+(define-read-only (batch-get-earnings (creators (list 20 principal)))
+  (ok (fold batch-earnings-helper creators (list)))
+)
+
+(define-private (batch-sale-stats-helper (token-id uint) (acc (list 20 (response { last-price: uint, total-sales: uint, total-volume: uint, average-price: uint } uint))))
+  (unwrap-panic (as-max-len? (append acc (get-token-sale-stats token-id)) u20))
+)
+
+(define-read-only (batch-get-sale-stats (token-ids (list 20 uint)))
+  (ok (fold batch-sale-stats-helper token-ids (list)))
 )
