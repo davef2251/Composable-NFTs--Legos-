@@ -690,3 +690,59 @@
 (define-read-only (batch-get-sale-stats (token-ids (list 20 uint)))
   (ok (fold batch-sale-stats-helper token-ids (list)))
 )
+
+(define-constant err-not-listed (err u116))
+(define-constant err-invalid-listing (err u117))
+(define-constant err-self-purchase (err u118))
+(define-constant err-invalid-price (err u119))
+
+(define-map market-listings
+  { token-id: uint }
+  { seller: principal, price: uint }
+)
+
+(define-read-only (get-listing (token-id uint))
+  (ok (map-get? market-listings { token-id: token-id }))
+)
+
+(define-read-only (is-listed (token-id uint))
+  (ok (is-some (map-get? market-listings { token-id: token-id })))
+)
+
+(define-public (list-token (token-id uint) (price uint))
+  (begin
+    (asserts! (> price u0) err-invalid-price)
+    (asserts! (is-token-owner token-id tx-sender) err-not-token-owner)
+    (asserts! (not (default-to false (map-get? token-locks token-id))) err-token-locked)
+    (map-set market-listings { token-id: token-id } { seller: tx-sender, price: price })
+    (ok true)
+  )
+)
+
+(define-public (cancel-listing (token-id uint))
+  (let
+    (
+      (listing (unwrap! (map-get? market-listings { token-id: token-id }) err-not-listed))
+    )
+    (asserts! (is-eq (get seller listing) tx-sender) err-not-authorized)
+    (map-delete market-listings { token-id: token-id })
+    (ok true)
+  )
+)
+
+(define-public (buy-listed-token (token-id uint))
+  (let
+    (
+      (listing (unwrap! (map-get? market-listings { token-id: token-id }) err-not-listed))
+      (seller (get seller listing))
+      (price (get price listing))
+      (current-owner (unwrap! (nft-get-owner? composable-nft token-id) err-token-not-found))
+    )
+    (asserts! (not (is-eq tx-sender seller)) err-self-purchase)
+    (asserts! (is-eq current-owner seller) err-invalid-listing)
+    (asserts! (not (default-to false (map-get? token-locks token-id))) err-token-locked)
+    (try! (transfer-with-royalty token-id seller tx-sender price))
+    (map-delete market-listings { token-id: token-id })
+    (ok true)
+  )
+)
