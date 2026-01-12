@@ -746,3 +746,39 @@
     (ok true)
   )
 )
+
+(define-constant err-metadata-frozen (err u120))
+
+(define-map metadata-frozen
+  uint
+  bool
+)
+
+(define-read-only (is-metadata-frozen (token-id uint))
+  (ok (default-to false (map-get? metadata-frozen token-id)))
+)
+
+(define-public (update-token-metadata (token-id uint) (name (string-ascii 64)) (description (string-ascii 256)) (image (string-ascii 256)))
+  (let
+    (
+      (current (unwrap! (map-get? token-metadata token-id) err-token-not-found))
+    )
+    (asserts! (is-token-owner token-id tx-sender) err-not-token-owner)
+    (asserts! (not (default-to false (map-get? metadata-frozen token-id))) err-metadata-frozen)
+    (map-set token-metadata token-id {
+      name: name,
+      description: description,
+      image: image,
+      creator: (get creator current)
+    })
+    (ok true)
+  )
+)
+
+(define-public (freeze-token-metadata (token-id uint))
+  (begin
+    (asserts! (is-token-owner token-id tx-sender) err-not-token-owner)
+    (map-set metadata-frozen token-id true)
+    (ok true)
+  )
+)
